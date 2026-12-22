@@ -68,17 +68,22 @@ Required repository secrets:
 
 ### Turnstile
 
-1. Cloudflare Dashboard → **Turnstile** → **Add widget** (Managed mode), hostnames `arbialimansyah.pages.dev` (+ `localhost` for dev).
-2. Store the secret:
+Widget site key: `0x4AAAAAAG88ewD15Nykeauv` (explicit render with `action: "contact"`).
+
+1. Store/rotate the secret (never commit it):
    ```bash
-   npx wrangler pages secret put TURNSTILE_SECRET_KEY --project-name=arbialimansyah
+   "$WRANGLER4_BIN" pages secret put TURNSTILE_SECRET_KEY --project-name=arbialimansyah
    ```
-3. Set in `wrangler.toml`:
+2. Runtime vars in `wrangler.toml`:
    ```toml
    TURNSTILE_ENABLED = "true"
-   TURNSTILE_SITE_KEY = "<site-key>"
+   TURNSTILE_SITE_KEY = "0x4AAAAAAG88ewD15Nykeauv"
+   TURNSTILE_HOSTNAMES = "arbialimansyah.pages.dev"
    ```
-4. Redeploy (`npm run deploy` or push to `main`).
+3. Redeploy (`npm run deploy` or push to `main`).
+
+Server-side `siteverify` requires `success === true`, `action === "contact"`, and a `hostname` present in `TURNSTILE_HOSTNAMES`
+(local `localhost` / `127.0.0.1` are only added when `ENVIRONMENT !== "production"`).
 
 The contact form reads `GET /api/contact` at runtime, renders the widget when enabled, blocks submit without a token, and resets the token after each attempt.
 

@@ -25,7 +25,26 @@ const EMAIL_PATTERN = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
 interface TurnstileVerifyOutcome {
   success: boolean;
+  action?: string;
+  hostname?: string;
   'error-codes'?: string[];
+}
+
+const TURNSTILE_EXPECTED_ACTION = 'contact';
+
+function resolveExpectedHostnames(env: EdgeEnv): Set<string> {
+  const hostnames = new Set(
+    (env.TURNSTILE_HOSTNAMES ?? '')
+      .split(',')
+      .map((hostname) => hostname.trim().toLowerCase())
+      .filter(Boolean)
+  );
+  // Local development only; production must never allow-list localhost.
+  if (env.ENVIRONMENT !== 'production') {
+    hostnames.add('localhost');
+    hostnames.add('127.0.0.1');
+  }
+  return hostnames;
 }
 
 function isTurnstileActive(env: EdgeEnv): boolean {
@@ -166,12 +185,14 @@ export const onRequestPost: PagesFunction<EdgeEnv> = async (context) => {
     );
   }
 
-  // 4. Cloudflare Turnstile Verification (Active when enabled + site/secret keys set)
+  // 4. Cloudflare Turnstile Verification (canonical siteverify: success + action + hostname)
   let turnstileStatus: ContactDispatchResponse['turnstileStatus'] = 'BYPASSED_DEV_SCAFFOLD';
 
   if (isTurnstileActive(env) && env.TURNSTILE_SECRET_KEY) {
-    const token = typeof rawBody.turnstileToken === 'string' ? rawBody.turnstileToken.trim() : '';
-    if (!token) {
+    const token = typeof rawBody.turnstileToken === 'string' ? rawBody.turnstileToken : '';
+    const expectedHostnames = resolveExpectedHostnames(env);
+
+    if (token.length === 0 || token.length > 2048 || expectedHostnames.size === 0) {
       return jsonResponse(
         {
           ok: false,
@@ -183,18 +204,41 @@ export const onRequestPost: PagesFunction<EdgeEnv> = async (context) => {
       );
     }
 
-    const formData = new FormData();
-    formData.append('secret', env.TURNSTILE_SECRET_KEY);
-    formData.append('response', token);
-    formData.append('remoteip', request.headers.get('CF-Connecting-IP') ?? '127.0.0.1');
+    let outcome: TurnstileVerifyOutcome;
+    try {
+      const verifyRes = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        signal: AbortSignal.timeout(10_000),
+        body: new URLSearchParams({
+          secret: env.TURNSTILE_SECRET_KEY,
+          response: token,
+          remoteip: request.headers.get('CF-Connecting-IP') ?? '127.0.0.1',
+        }),
+      });
+      if (!verifyRes.ok) {
+        throw new Error(`siteverify ${verifyRes.status}`);
+      }
+      outcome = (await verifyRes.json()) as TurnstileVerifyOutcome;
+    } catch {
+      return jsonResponse(
+        {
+          ok: false,
+          error: 'Cloudflare Turnstile verification is temporarily unavailable.',
+          turnstileStatus: 'FAILED',
+        },
+        403,
+        rlHeaders
+      );
+    }
 
-    const verifyRes = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
-      method: 'POST',
-      body: formData,
-    });
-
-    const outcome = (await verifyRes.json()) as TurnstileVerifyOutcome;
-    if (!outcome.success) {
+    const hostname = typeof outcome.hostname === 'string' ? outcome.hostname.toLowerCase() : '';
+    if (
+      outcome.success !== true ||
+      outcome.action !== TURNSTILE_EXPECTED_ACTION ||
+      !hostname ||
+      !expectedHostnames.has(hostname)
+    ) {
       return jsonResponse(
         {
           ok: false,

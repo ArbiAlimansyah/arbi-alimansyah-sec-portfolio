@@ -8,11 +8,13 @@ compatibility_flags = ["nodejs_compat"]
 [vars]
 ENVIRONMENT = "production"
 SECURITY_ARCHITECTURE = "Zero-Trust-Edge"
-TURNSTILE_ENABLED = "false"
+TURNSTILE_ENABLED = "true"
 # Public Turnstile site key (safe to expose). Set the matching secret via:
-# `npx wrangler pages secret put TURNSTILE_SECRET_KEY --project-name=arbialimansyah`
-# then flip TURNSTILE_ENABLED to "true".
-TURNSTILE_SITE_KEY = ""
+# `wrangler pages secret put TURNSTILE_SECRET_KEY --project-name=arbialimansyah`
+TURNSTILE_SITE_KEY = "0x4AAAAAAG88ewD15Nykeauv"
+# Comma-separated siteverify hostname allow-list (production frontend hostnames only;
+# never include localhost or 127.0.0.1 here — local dev adds those via ENVIRONMENT != production).
+TURNSTILE_HOSTNAMES = "arbialimansyah.pages.dev"
 
 # Cloudflare KV — SHA-256 hashed IP rate limiting for /api/contact, lab simulations & audit
 [[kv_namespaces]]
@@ -25,6 +27,7 @@ preview_id = "8c44b5df70e64190a862f12191768f80"
 ENVIRONMENT = "preview"
 SECURITY_ARCHITECTURE = "Zero-Trust-Edge-Preview"
 TURNSTILE_ENABLED = "false"
+TURNSTILE_HOSTNAMES = "localhost,127.0.0.1"
 
 # -----------------------------------------------------------------------------
 # OPTIONAL ENTERPRISE EDGE BINDINGS (Uncomment after provisioning resources)

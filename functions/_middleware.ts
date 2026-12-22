@@ -10,6 +10,7 @@ export interface EdgeEnv {
   TURNSTILE_ENABLED?: string;
   TURNSTILE_SITE_KEY?: string;
   TURNSTILE_SECRET_KEY?: string;
+  TURNSTILE_HOSTNAMES?: string;
   RATE_LIMIT_KV?: KVNamespace;
   SECURE_CV_BUCKET?: R2Bucket;
 }

@@ -103,6 +103,7 @@ export function ContactFooter() {
       try {
         turnstileWidgetIdRef.current = window.turnstile.render(turnstileContainerRef.current, {
           sitekey: securityConfig?.turnstileSiteKey,
+          action: 'contact',
           theme: 'light',
           appearance: 'always',
           callback: (token: string) => {
