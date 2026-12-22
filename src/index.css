@@ -1,0 +1,178 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-canvas text-ink-body antialiased;
+  }
+
+  ::selection {
+    background: rgba(29, 78, 216, 0.12);
+    color: #1c1917;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #f1ede6;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #d6cfc4;
+    border-radius: 9999px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #a8a29e;
+  }
+}
+
+@layer components {
+  /* Tier 1 — Primary CTA */
+  .btn-primary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-action px-4 py-2.5 text-sm font-semibold text-white shadow-2xs transition
+      hover:-translate-y-0.5 hover:bg-action-hover hover:shadow-md
+      active:translate-y-0
+      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2 focus-visible:ring-offset-canvas
+      disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  /* Tier 2 — Secondary Action */
+  .btn-secondary {
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-hairline-strong bg-surface px-3.5 py-2 text-sm font-medium text-ink shadow-2xs transition
+      hover:border-ink-subtle hover:bg-[#F5F2EC]
+      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2 focus-visible:ring-offset-canvas
+      disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  /* Tier 3 — Segmented control */
+  .segmented-track {
+    @apply inline-flex flex-wrap items-center gap-1 rounded-xl border border-well-border bg-well-strong p-1.5;
+  }
+
+  .segmented-item {
+    @apply inline-flex cursor-pointer items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-medium text-ink-muted transition
+      hover:bg-white/60 hover:text-ink
+      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action;
+  }
+
+  .segmented-item-active {
+    @apply border border-hairline bg-surface font-semibold text-ink shadow-2xs;
+  }
+
+  /* Tier 4 — Clickable architecture node */
+  .node-card {
+    @apply flex w-full flex-col rounded-xl border border-hairline bg-surface p-3.5 text-left shadow-2xs transition
+      hover:-translate-y-0.5 hover:border-action/50 hover:shadow-md
+      active:translate-y-0
+      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-action focus-visible:ring-offset-2 focus-visible:ring-offset-canvas;
+  }
+
+  .node-card-selected {
+    @apply border-action ring-2 ring-action/30;
+  }
+
+  /* Tier 5 — Static badge / readout (never hover, never shadow) */
+  .badge-static {
+    @apply inline-flex cursor-default select-none items-center gap-1 rounded-full border border-transparent bg-[#EFECE6] px-2.5 py-0.5 text-xs font-medium text-ink-muted;
+  }
+
+  .badge-pass {
+    @apply border-pass-bd bg-pass-bg text-pass-fg;
+  }
+
+  .badge-warn {
+    @apply border-warn-bd bg-warn-bg text-warn-fg;
+  }
+
+  .badge-crit {
+    @apply border-crit-bd bg-crit-bg text-crit-fg;
+  }
+
+  .badge-info {
+    @apply border-info-bd bg-info-bg text-info-fg;
+  }
+
+  .field-input {
+    @apply w-full rounded-lg border border-hairline-strong bg-surface px-3.5 py-2.5 text-sm text-ink shadow-2xs transition placeholder:text-ink-subtle
+      focus:border-action focus:outline-none focus:ring-2 focus:ring-action/20;
+  }
+
+  .helper-banner {
+    @apply flex items-start gap-2 rounded-xl border border-hairline bg-well px-4 py-3 text-sm text-ink-muted;
+  }
+
+  .panel-card {
+    @apply rounded-xl border border-hairline bg-surface p-4 shadow-2xs;
+  }
+
+  /* Dark warm console for JSON / runner output only */
+  .console-panel {
+    @apply overflow-x-auto rounded-xl border border-console-panel bg-console p-3.5 font-mono text-xs leading-relaxed text-console-text;
+  }
+
+  .console-header {
+    @apply flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-console-panel px-3.5 py-2 font-mono text-xs font-semibold text-console-text;
+  }
+}
+
+@keyframes svgDashFlow {
+  0% {
+    stroke-dashoffset: 36;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes nodePulseRing {
+  0%,
+  100% {
+    opacity: 0.12;
+  }
+  50% {
+    opacity: 0.38;
+  }
+}
+
+.svg-flow-active {
+  stroke-dasharray: 6 6;
+  opacity: 0.82;
+  animation: svgDashFlow 1.8s linear infinite;
+}
+
+.svg-flow-slow {
+  stroke-dasharray: 6 6;
+  opacity: 0.7;
+  animation: svgDashFlow 2.8s linear infinite;
+}
+
+.svg-pulse-ring {
+  animation: nodePulseRing 2.8s ease-in-out infinite;
+}
+
+/* Fade the decorative grid toward the edges */
+.cyber-grid-fade {
+  mask-image: radial-gradient(ellipse 80% 55% at 50% 0%, #000 35%, transparent 100%);
+  -webkit-mask-image: radial-gradient(ellipse 80% 55% at 50% 0%, #000 35%, transparent 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .svg-flow-active,
+  .svg-flow-slow,
+  .svg-pulse-ring {
+    animation: none;
+  }
+}

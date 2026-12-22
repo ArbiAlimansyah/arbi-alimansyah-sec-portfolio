@@ -1,0 +1,41 @@
+arbi-sec-portfolio/
+├── .gitlab-ci.yml                      # [Phase 1] Shift-Left DevSecOps CI/CD + Wrangler Pages deploy
+├── index.html                          # [Phase 1] CSP-compliant SPA entry + JetBrains Mono & Inter fonts
+├── package.json                        # [Phase 1] Dependencies, dual type-check & Wrangler edge scripts
+├── postcss.config.js                   # [Phase 1] ESM PostCSS pipeline for Tailwind CSS
+├── tailwind.config.js                  # [Phase 1] Cyber Defense Command Center theme (#070B14)
+├── tsconfig.json                       # [Phase 1] Strict TypeScript config for React SPA (src/)
+├── tsconfig.functions.json             # [Phase 1] Strict TypeScript config for Edge Functions (functions/)
+├── vite.config.ts                      # [Phase 1] Hardened Vite bundler (no prod sourcemaps) + API proxy
+├── wrangler.toml                       # [Phase 1] Cloudflare Pages config + KV, R2 & Turnstile scaffolds
+├── public/
+│   ├── _headers                        # [Phase 1] Strict static CSP, HSTS, Frame, COOP/CORP & Cache headers
+│   └── _redirects                      # [Phase 1] Section shortcuts & clean SPA fallback routing
+├── functions/
+│   ├── _middleware.ts                  # [Phase 2] Dynamic API security headers + X-Edge-Latency-Ms timer
+│   └── api/
+│       ├── edge-telemetry.ts           # [Phase 2] GET /api/edge-telemetry (live request.cf posture)
+│       ├── simulate-siem.ts            # [Phase 2] POST /api/simulate-siem (SIEM/SOAR + AI Copilot triage)
+│       ├── simulate-gitlab.ts          # [Phase 2] POST /api/simulate-gitlab (Shift-Left CI/CD gate runner)
+│       └── contact.ts                  # [Phase 2] POST /api/contact (Edge sanitization + Turnstile verify)
+└── src/
+    ├── main.tsx                        # [Phase 3] React 18 strict root mount
+    ├── index.css                       # [Phase 3] Tailwind layers, tactical grid & SVG packet keyframes
+    ├── App.tsx                         # [Phase 3] Command Center shell & live telemetry state orchestration
+    ├── types/
+    │   └── telemetry.ts                # [Phase 2] Shared TypeScript contracts across Edge APIs & UI
+    ├── data/
+    │   └── profile.ts                  # [Phase 3] Arbi Alimansyah's profile, NDA-safe timeline, matrix & nodes
+    ├── services/
+    │   └── api.ts                      # [Phase 3] Typed Edge API client + local Vite fallback simulator
+    └── components/
+        ├── EdgePostureBar.tsx          # [Phase 3] Top live Cloudflare Edge PoP, TLS, HTTP & CSP telemetry bar
+        ├── HeroSection.tsx             # [Phase 3] Executive Security Architect profile & domain pillars
+        ├── ArchitectureLab.tsx         # [Phase 3] 3-tab interactive lab shell + Node Control & Rationale Drawer
+        ├── labs/
+        │   ├── SiemSoarTab.tsx         # [Phase 3] Tab 1: Animated SVG SIEM/SOAR + AI Copilot pipeline
+        │   ├── GitlabDevSecOpsTab.tsx  # [Phase 3] Tab 2: Animated SVG GitLab Shift-Left pipeline & logs
+        │   └── ZeroTrustCloudTab.tsx   # [Phase 3] Tab 3: Animated SVG ZTNA/IAM/PAM + Multi-Cloud broker
+        ├── CareerTimeline.tsx          # [Phase 3] NDA-safe enterprise impact timeline (2021 – Present)
+        ├── CapabilitiesMatrix.tsx      # [Phase 3] Filterable capabilities & regulatory compliance matrix
+        └── ContactFooter.tsx           # [Phase 3] Turnstile-ready contact dispatch & NDA disclaimer footer

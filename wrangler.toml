@@ -1,0 +1,39 @@
+#:schema node_modules/wrangler/config-schema.json
+name = "arbi-alimansyah-sec-portfolio"
+pages_build_output_dir = "dist"
+compatibility_date = "2025-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+# Non-sensitive runtime configuration variables exposed on `context.env`
+[vars]
+ENVIRONMENT = "production"
+SECURITY_ARCHITECTURE = "Zero-Trust-Edge"
+TURNSTILE_ENABLED = "false"
+
+# Preview branch deployment overrides (GitLab Merge Request Previews)
+[env.preview.vars]
+ENVIRONMENT = "preview"
+SECURITY_ARCHITECTURE = "Zero-Trust-Edge-Preview"
+TURNSTILE_ENABLED = "false"
+
+# -----------------------------------------------------------------------------
+# OPTIONAL ENTERPRISE EDGE BINDINGS (Uncomment after provisioning resources)
+# -----------------------------------------------------------------------------
+
+# 1. Cloudflare KV — Distributed Edge Rate Limiting for /api/contact & Lab APIs
+# Provision: `npx wrangler kv namespace create RATE_LIMIT_KV`
+# [[kv_namespaces]]
+# binding = "RATE_LIMIT_KV"
+# id = "REPLACE_WITH_PRODUCTION_KV_NAMESPACE_ID"
+# preview_id = "REPLACE_WITH_PREVIEW_KV_NAMESPACE_ID"
+
+# 2. Cloudflare R2 — Zero-Egress Signed Vault for Executive CV PDF Delivery
+# Provision: `npx wrangler r2 bucket create arbi-executive-cv-vault`
+# [[r2_buckets]]
+# binding = "SECURE_CV_BUCKET"
+# bucket_name = "arbi-executive-cv-vault"
+
+# 3. Cloudflare Turnstile Secret Key (NEVER commit secrets in wrangler.toml)
+# Provision securely via Wrangler CLI or GitLab Masked Variables:
+# `npx wrangler pages secret put TURNSTILE_SECRET_KEY --project-name=arbi-alimansyah-sec-portfolio`
+# Then set `TURNSTILE_ENABLED = "true"` under [vars] above.

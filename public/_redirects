@@ -1,0 +1,8 @@
+# Executive Quick-Links (Internal Anchor Shortcuts)
+/lab          /#architecture-lab   302
+/experience   /#career-timeline    302
+/compliance   /#capabilities       302
+/contact      /#secure-contact     302
+
+# SPA Fallback Routing (Cloudflare Pages Functions under /api/* execute prior to _redirects)
+/*            /index.html          200
