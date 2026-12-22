@@ -13,6 +13,12 @@ import type {
   SiemStageTelemetry,
 } from '../../src/types/telemetry';
 import { type EdgeEnv, extractCfMetadata, jsonResponse } from '../_middleware';
+import {
+  SIMULATION_RATE_LIMIT,
+  enforceRateLimit,
+  rateLimitExceededMessage,
+  rateLimitHeaders,
+} from '../_lib/rateLimit';
 
 interface ScenarioBlueprint {
   title: string;
@@ -452,13 +458,29 @@ function buildScenarioBlueprint(scenario: SiemScenarioId, colo: string): Scenari
 
 export const onRequestPost: PagesFunction<EdgeEnv> = async (context) => {
   const startTime = performance.now();
-  const { request } = context;
+  const { request, env } = context;
+
+  const rateLimit = await enforceRateLimit(
+    env,
+    request,
+    'simulate-siem',
+    SIMULATION_RATE_LIMIT.maxRequests,
+    SIMULATION_RATE_LIMIT.windowSeconds
+  );
+  const rlHeaders = rateLimitHeaders(rateLimit);
+  if (!rateLimit.allowed) {
+    return jsonResponse(
+      { ok: false, error: rateLimitExceededMessage('SIEM simulation', rateLimit) },
+      429,
+      rlHeaders
+    );
+  }
 
   let body: Partial<SiemSimulationRequest>;
   try {
     body = (await request.json()) as Partial<SiemSimulationRequest>;
   } catch {
-    return jsonResponse({ ok: false, error: 'Malformed JSON body.' }, 400);
+    return jsonResponse({ ok: false, error: 'Malformed JSON body.' }, 400, rlHeaders);
   }
 
   const scenario = body.scenario;
@@ -469,7 +491,8 @@ export const onRequestPost: PagesFunction<EdgeEnv> = async (context) => {
         error:
           'Invalid scenario. Expected one of: impossible_travel, priv_account_creation, cloud_storage_exfil.',
       },
-      400
+      400,
+      rlHeaders
     );
   }
 
@@ -492,5 +515,5 @@ export const onRequestPost: PagesFunction<EdgeEnv> = async (context) => {
     timestamp: new Date().toISOString(),
   };
 
-  return jsonResponse(response, 200);
+  return jsonResponse(response, 200, rlHeaders);
 };

@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { runSiemSimulation } from '../../services/api';
 import type {
+  ApiRateLimitReadout,
   SiemNodeId,
   SiemScenarioId,
   SiemSimulationResponse,
@@ -68,6 +69,7 @@ export function SiemSoarTab({ onSelectNode, selectedNodeKey, drawerId }: SiemSoa
   const [edgeHeaderLatency, setEdgeHeaderLatency] = useState<number | null>(null);
   const [activeStepIndex, setActiveStepIndex] = useState<number>(-1);
   const [isRunning, setIsRunning] = useState<boolean>(false);
+  const [rateLimit, setRateLimit] = useState<ApiRateLimitReadout | undefined>(undefined);
 
   const executeSimulation = async (targetScenario: SiemScenarioId) => {
     setIsRunning(true);
@@ -75,6 +77,7 @@ export function SiemSoarTab({ onSelectNode, selectedNodeKey, drawerId }: SiemSoa
     const result = await runSiemSimulation(targetScenario);
     setSimulation(result.data);
     setEdgeHeaderLatency(result.headerEdgeLatencyMs);
+    setRateLimit(result.rateLimit);
   };
 
   useEffect(() => {
@@ -176,6 +179,14 @@ export function SiemSoarTab({ onSelectNode, selectedNodeKey, drawerId }: SiemSoa
               <span className="hidden text-ink-subtle sm:inline">
                 (vs {simulation.manualBaselineMinutes}m manual)
               </span>
+              {rateLimit && (
+                <>
+                  <span aria-hidden="true">•</span>
+                  <span className="hidden font-mono text-ink-subtle md:inline">
+                    KV RL: {rateLimit.remaining}/{rateLimit.limit}
+                  </span>
+                </>
+              )}
             </div>
           )}
         </div>

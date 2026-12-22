@@ -1,23 +1,59 @@
 // =============================================================================
-// POST /api/contact
+// /api/contact
 // Zero-Trust Edge Contact Endpoint featuring:
-// 1. Strict JSON Content-Type & Honeypot Anti-Bot Validation
-// 2. Privacy-Preserving SHA-256 IP Rate Limiting (when RATE_LIMIT_KV is bound)
-// 3. HTML Entity & Control-Character Sanitization (XSS/Header-Injection Defense)
-// 4. Cloudflare Turnstile Server-Side Verification Scaffold
+// 1. GET  — public security config (Turnstile site key, KV rate-limit status)
+// 2. POST — Strict JSON Content-Type & Honeypot Anti-Bot Validation
+// 3. Privacy-Preserving SHA-256 IP Rate Limiting (Workers KV binding)
+// 4. HTML Entity & Control-Character Sanitization (XSS/Header-Injection Defense)
+// 5. Cloudflare Turnstile Server-Side Verification (siteverify)
 // =============================================================================
 
-import type { ContactDispatchResponse, ContactRequestPayload } from '../../src/types/telemetry';
+import type {
+  ContactDispatchResponse,
+  ContactRequestPayload,
+  ContactSecurityConfig,
+} from '../../src/types/telemetry';
 import { type EdgeEnv, extractCfMetadata, jsonResponse } from '../_middleware';
+import {
+  CONTACT_RATE_LIMIT,
+  enforceRateLimit,
+  rateLimitExceededMessage,
+  rateLimitHeaders,
+} from '../_lib/rateLimit';
 
 const EMAIL_PATTERN = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-const RATE_LIMIT_WINDOW_SECONDS = 600; // 10-minute sliding window
-const RATE_LIMIT_MAX_REQUESTS = 5;
 
 interface TurnstileVerifyOutcome {
   success: boolean;
   'error-codes'?: string[];
 }
+
+function isTurnstileActive(env: EdgeEnv): boolean {
+  return (
+    env.TURNSTILE_ENABLED === 'true' &&
+    Boolean(env.TURNSTILE_SITE_KEY) &&
+    Boolean(env.TURNSTILE_SECRET_KEY)
+  );
+}
+
+/**
+ * GET /api/contact — exposes only public, non-sensitive configuration so the
+ * SPA can render the Turnstile widget and rate-limit copy without a rebuild.
+ */
+export const onRequestGet: PagesFunction<EdgeEnv> = async ({ env }) => {
+  const payload: ContactSecurityConfig = {
+    ok: true,
+    turnstileEnabled: isTurnstileActive(env),
+    turnstileSiteKey: isTurnstileActive(env) ? env.TURNSTILE_SITE_KEY ?? '' : '',
+    rateLimitEnabled: Boolean(env.RATE_LIMIT_KV),
+    contactRateLimit: {
+      maxRequests: CONTACT_RATE_LIMIT.maxRequests,
+      windowSeconds: CONTACT_RATE_LIMIT.windowSeconds,
+    },
+  };
+
+  return jsonResponse(payload, 200);
+};
 
 /**
  * Strips ASCII control characters (except standard newlines) and escapes HTML
@@ -38,20 +74,6 @@ function sanitizeText(input: unknown, maxLength: number): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#x27;');
-}
-
-/**
- * Hashes client IP with SHA-256 prior to KV storage to enforce data minimization
- * (UU PDP / ISO 27701 privacy-by-design: zero raw visitor IPs persisted at rest).
- */
-async function hashClientIdentifier(ip: string): Promise<string> {
-  const encoded = new TextEncoder().encode(`arbi-edge-rl-v1:${ip}`);
-  const digest = await crypto.subtle.digest('SHA-256', encoded);
-  const bytes = Array.from(new Uint8Array(digest));
-  return bytes
-    .slice(0, 16)
-    .map((b) => b.toString(16).padStart(2, '0'))
-    .join('');
 }
 
 export const onRequestPost: PagesFunction<EdgeEnv> = async (context) => {
@@ -78,37 +100,30 @@ export const onRequestPost: PagesFunction<EdgeEnv> = async (context) => {
     return jsonResponse({ ok: false, error: 'Automated submission rejected by edge filter.' }, 400);
   }
 
-  // 2. Optional Distributed KV Rate Limiting (Privacy-Preserving Hashed Key)
-  const clientIp = request.headers.get('CF-Connecting-IP') ?? '127.0.0.1';
-  let rateLimitRemaining: number | undefined;
+  // 2. Distributed KV Rate Limiting (Privacy-Preserving Hashed Key)
+  const rateLimit = await enforceRateLimit(
+    env,
+    request,
+    'contact',
+    CONTACT_RATE_LIMIT.maxRequests,
+    CONTACT_RATE_LIMIT.windowSeconds
+  );
+  const rlHeaders = rateLimitHeaders(rateLimit);
+
+  if (!rateLimit.allowed) {
+    return jsonResponse(
+      { ok: false, error: rateLimitExceededMessage('secure contact', rateLimit) },
+      429,
+      rlHeaders
+    );
+  }
+
   const securityControls: string[] = [
     'Strict-JSON-Schema-Validation',
     'HTML-Entity-XSS-Sanitization',
     'Zero-Trust-CSP-Response-Headers',
   ];
-
-  if (env.RATE_LIMIT_KV) {
-    const hashedIp = await hashClientIdentifier(clientIp);
-    const kvKey = `rl:contact:${hashedIp}`;
-    const currentCountRaw = await env.RATE_LIMIT_KV.get(kvKey);
-    const currentCount = currentCountRaw ? Number.parseInt(currentCountRaw, 10) : 0;
-
-    if (currentCount >= RATE_LIMIT_MAX_REQUESTS) {
-      return jsonResponse(
-        {
-          ok: false,
-          error: 'Rate limit exceeded (max 5 dispatches per 10 minutes). Please retry shortly.',
-        },
-        429,
-        { 'Retry-After': String(RATE_LIMIT_WINDOW_SECONDS) }
-      );
-    }
-
-    const updatedCount = currentCount + 1;
-    await env.RATE_LIMIT_KV.put(kvKey, String(updatedCount), {
-      expirationTtl: RATE_LIMIT_WINDOW_SECONDS,
-    });
-    rateLimitRemaining = Math.max(0, RATE_LIMIT_MAX_REQUESTS - updatedCount);
+  if (rateLimit.enabled) {
     securityControls.push('KV-SHA256-Edge-Rate-Limiter');
   }
 
@@ -120,41 +135,58 @@ export const onRequestPost: PagesFunction<EdgeEnv> = async (context) => {
   const message = sanitizeText(rawBody.message, 2000);
 
   if (name.length < 2) {
-    return jsonResponse({ ok: false, error: 'Please provide a valid name (2–80 characters).' }, 400);
+    return jsonResponse(
+      { ok: false, error: 'Please provide a valid name (2–80 characters).' },
+      400,
+      rlHeaders
+    );
   }
 
   if (!EMAIL_PATTERN.test(email)) {
-    return jsonResponse({ ok: false, error: 'Please provide a valid corporate or personal email.' }, 400);
+    return jsonResponse(
+      { ok: false, error: 'Please provide a valid corporate or personal email.' },
+      400,
+      rlHeaders
+    );
   }
 
   if (subject.length < 3) {
-    return jsonResponse({ ok: false, error: 'Please specify an inquiry subject.' }, 400);
+    return jsonResponse(
+      { ok: false, error: 'Please specify an inquiry subject.' },
+      400,
+      rlHeaders
+    );
   }
 
   if (message.length < 15) {
     return jsonResponse(
       { ok: false, error: 'Message body must be at least 15 characters for context.' },
-      400
+      400,
+      rlHeaders
     );
   }
 
-  // 4. Cloudflare Turnstile Verification (Active when TURNSTILE_ENABLED="true" & secret set)
+  // 4. Cloudflare Turnstile Verification (Active when enabled + site/secret keys set)
   let turnstileStatus: ContactDispatchResponse['turnstileStatus'] = 'BYPASSED_DEV_SCAFFOLD';
-  const turnstileEnabled = env.TURNSTILE_ENABLED === 'true' && Boolean(env.TURNSTILE_SECRET_KEY);
 
-  if (turnstileEnabled && env.TURNSTILE_SECRET_KEY) {
+  if (isTurnstileActive(env) && env.TURNSTILE_SECRET_KEY) {
     const token = typeof rawBody.turnstileToken === 'string' ? rawBody.turnstileToken.trim() : '';
     if (!token) {
       return jsonResponse(
-        { ok: false, error: 'Cloudflare Turnstile verification token is required.' },
-        403
+        {
+          ok: false,
+          error: 'Cloudflare Turnstile verification token is required.',
+          turnstileStatus: 'FAILED',
+        },
+        403,
+        rlHeaders
       );
     }
 
     const formData = new FormData();
     formData.append('secret', env.TURNSTILE_SECRET_KEY);
     formData.append('response', token);
-    formData.append('remoteip', clientIp);
+    formData.append('remoteip', request.headers.get('CF-Connecting-IP') ?? '127.0.0.1');
 
     const verifyRes = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
       method: 'POST',
@@ -169,7 +201,8 @@ export const onRequestPost: PagesFunction<EdgeEnv> = async (context) => {
           error: 'Cloudflare Turnstile challenge verification failed.',
           turnstileStatus: 'FAILED',
         },
-        403
+        403,
+        rlHeaders
       );
     }
 
@@ -187,12 +220,13 @@ export const onRequestPost: PagesFunction<EdgeEnv> = async (context) => {
     timestamp: new Date().toISOString(),
     edgeColo: cfMeta.colo,
     turnstileStatus,
-    rateLimitRemaining,
+    rateLimitRemaining: rateLimit.enabled ? rateLimit.remaining : undefined,
+    rateLimitLimit: rateLimit.limit,
     message: `Encrypted inquiry validated & sanitized at Cloudflare PoP ${cfMeta.colo} (${name}${
       organization ? ` · ${organization}` : ''
     }). Reference ID: ${dispatchId}.`,
     securityControls,
   };
 
-  return jsonResponse(responsePayload, 200);
+  return jsonResponse(responsePayload, 200, rlHeaders);
 };

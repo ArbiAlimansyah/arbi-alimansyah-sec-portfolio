@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { runGitlabSimulation } from '../../services/api';
 import type {
+  ApiRateLimitReadout,
   GitlabSimulationMode,
   GitlabSimulationResponse,
   GitlabStageId,
@@ -66,12 +67,14 @@ export function GitlabDevSecOpsTab({
   const [pipeline, setPipeline] = useState<GitlabSimulationResponse | null>(null);
   const [edgeLatency, setEdgeLatency] = useState<number | null>(null);
   const [loading, setLoading] = useState<boolean>(false);
+  const [rateLimit, setRateLimit] = useState<ApiRateLimitReadout | undefined>(undefined);
 
   const triggerPipeline = async (selectedMode: GitlabSimulationMode) => {
     setLoading(true);
     const result = await runGitlabSimulation(selectedMode);
     setPipeline(result.data);
     setEdgeLatency(result.headerEdgeLatencyMs);
+    setRateLimit(result.rateLimit);
     setLoading(false);
   };
 
@@ -126,6 +129,11 @@ export function GitlabDevSecOpsTab({
             <span className={`badge-static ${isClean ? 'badge-pass' : 'badge-crit'}`}>
               {pipeline.overallStatus}
             </span>
+            {rateLimit && (
+              <span className="hidden font-mono text-ink-subtle md:inline">
+                KV RL: {rateLimit.remaining}/{rateLimit.limit}
+              </span>
+            )}
           </div>
         )}
       </div>

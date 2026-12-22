@@ -33,6 +33,9 @@ export interface EdgeTelemetryResponse {
 // -----------------------------------------------------------------------------
 export type LabTabId = 'siem' | 'gitlab' | 'ztna';
 
+/** Lab tabs plus the live Cloudflare edge security audit tab. */
+export type ArchitectureTabId = LabTabId | 'audit';
+
 export interface ArchitectureNodeDetail {
   id: string;
   lab: LabTabId;
@@ -187,6 +190,46 @@ export interface ZtnaEvaluationStep {
 }
 
 // -----------------------------------------------------------------------------
+// Tab 4: Live Cloudflare Edge Security Audit
+// -----------------------------------------------------------------------------
+export type AuditCheckStatus = 'pass' | 'warn' | 'fail';
+
+export interface SecurityAuditCheck {
+  id: string;
+  category: 'Transport' | 'Headers' | 'Browser Isolation' | 'Caching' | 'Disclosure' | 'Edge Runtime';
+  title: string;
+  status: AuditCheckStatus;
+  weight: number;
+  evidence: string;
+  recommendation: string;
+}
+
+export interface EdgeSecurityAuditResponse {
+  auditId: string;
+  score: number;
+  grade: 'A+' | 'A' | 'B' | 'C' | 'D' | 'F';
+  passed: number;
+  warnings: number;
+  failed: number;
+  total: number;
+  checks: SecurityAuditCheck[];
+  edge: {
+    colo: string;
+    country: string;
+    tlsVersion: string;
+    tlsCipher: string;
+    httpProtocol: string;
+    rayId: string;
+    asn: number;
+    asOrganization: string;
+  };
+  ttfbMs: number;
+  scannedAt: string;
+  timestamp: string;
+  isLocalFallback?: boolean;
+}
+
+// -----------------------------------------------------------------------------
 // Career Timeline, Capabilities Matrix & Contact Form Contracts
 // -----------------------------------------------------------------------------
 export interface CareerMilestone {
@@ -234,6 +277,25 @@ export interface ContactDispatchResponse {
   edgeColo: string;
   turnstileStatus: 'VERIFIED' | 'BYPASSED_DEV_SCAFFOLD' | 'FAILED';
   rateLimitRemaining?: number;
+  rateLimitLimit?: number;
   message: string;
   securityControls: string[];
+}
+
+export interface ContactSecurityConfig {
+  ok: boolean;
+  turnstileEnabled: boolean;
+  turnstileSiteKey: string;
+  rateLimitEnabled: boolean;
+  contactRateLimit: {
+    maxRequests: number;
+    windowSeconds: number;
+  };
+  isLocalFallback?: boolean;
+}
+
+export interface ApiRateLimitReadout {
+  limit: number;
+  remaining: number;
+  windowSeconds: number;
 }

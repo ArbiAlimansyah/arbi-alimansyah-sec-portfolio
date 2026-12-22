@@ -9,8 +9,18 @@ compatibility_flags = ["nodejs_compat"]
 ENVIRONMENT = "production"
 SECURITY_ARCHITECTURE = "Zero-Trust-Edge"
 TURNSTILE_ENABLED = "false"
+# Public Turnstile site key (safe to expose). Set the matching secret via:
+# `npx wrangler pages secret put TURNSTILE_SECRET_KEY --project-name=arbialimansyah`
+# then flip TURNSTILE_ENABLED to "true".
+TURNSTILE_SITE_KEY = ""
 
-# Preview branch deployment overrides (GitLab Merge Request Previews)
+# Cloudflare KV — SHA-256 hashed IP rate limiting for /api/contact, lab simulations & audit
+[[kv_namespaces]]
+binding = "RATE_LIMIT_KV"
+id = "077b363c46d540d9b61107708d4a217b"
+preview_id = "8c44b5df70e64190a862f12191768f80"
+
+# Preview branch deployment overrides
 [env.preview.vars]
 ENVIRONMENT = "preview"
 SECURITY_ARCHITECTURE = "Zero-Trust-Edge-Preview"
@@ -19,13 +29,6 @@ TURNSTILE_ENABLED = "false"
 # -----------------------------------------------------------------------------
 # OPTIONAL ENTERPRISE EDGE BINDINGS (Uncomment after provisioning resources)
 # -----------------------------------------------------------------------------
-
-# 1. Cloudflare KV — Distributed Edge Rate Limiting for /api/contact & Lab APIs
-# Provision: `npx wrangler kv namespace create RATE_LIMIT_KV`
-# [[kv_namespaces]]
-# binding = "RATE_LIMIT_KV"
-# id = "REPLACE_WITH_PRODUCTION_KV_NAMESPACE_ID"
-# preview_id = "REPLACE_WITH_PREVIEW_KV_NAMESPACE_ID"
 
 # 2. Cloudflare R2 — Zero-Egress Signed Vault for Executive CV PDF Delivery
 # Provision: `npx wrangler r2 bucket create arbi-executive-cv-vault`

@@ -10,7 +10,8 @@ import {
   X,
 } from 'lucide-react';
 import { ARCHITECTURE_NODES } from '../data/profile';
-import type { ArchitectureNodeDetail, EdgeTelemetryResponse, LabTabId } from '../types/telemetry';
+import type { ArchitectureNodeDetail, ArchitectureTabId, EdgeTelemetryResponse } from '../types/telemetry';
+import { EdgeSecurityAuditTab } from './labs/EdgeSecurityAuditTab';
 import { GitlabDevSecOpsTab } from './labs/GitlabDevSecOpsTab';
 import { SiemSoarTab } from './labs/SiemSoarTab';
 import { ZeroTrustCloudTab } from './labs/ZeroTrustCloudTab';
@@ -22,7 +23,7 @@ interface ArchitectureLabProps {
 const DRAWER_ID = 'architecture-rationale-drawer';
 
 export function ArchitectureLab({ telemetry }: ArchitectureLabProps) {
-  const [activeTab, setActiveTab] = useState<LabTabId>('siem');
+  const [activeTab, setActiveTab] = useState<ArchitectureTabId>('siem');
   const [selectedNodeKey, setSelectedNodeKey] = useState<string | null>(null);
 
   const closeButtonRef = useRef<HTMLButtonElement>(null);
@@ -57,7 +58,7 @@ export function ArchitectureLab({ telemetry }: ArchitectureLabProps) {
   }, [selectedNodeKey]);
 
   const tabs: {
-    id: LabTabId;
+    id: ArchitectureTabId;
     label: string;
     endpoint: string;
     icon: typeof Bot;
@@ -79,6 +80,12 @@ export function ArchitectureLab({ telemetry }: ArchitectureLabProps) {
       label: '3. Zero Trust (ZTNA/PAM) & Multi-Cloud',
       endpoint: 'request.cf Live Broker',
       icon: Network,
+    },
+    {
+      id: 'audit',
+      label: '4. Cloudflare Edge Security Audit',
+      endpoint: 'GET /api/security-audit',
+      icon: ShieldCheck,
     },
   ];
 
@@ -107,7 +114,7 @@ export function ArchitectureLab({ telemetry }: ArchitectureLabProps) {
           {/* Segmented tab switcher */}
           <div className="border-b border-hairline bg-well/60 p-3">
             <div
-              className="segmented-track grid w-full grid-cols-1 gap-1 sm:grid-cols-3"
+              className="segmented-track grid w-full grid-cols-1 gap-1 sm:grid-cols-2 xl:grid-cols-4"
               role="tablist"
               aria-label="Architecture lab tabs"
             >
@@ -165,6 +172,7 @@ export function ArchitectureLab({ telemetry }: ArchitectureLabProps) {
                 drawerId={DRAWER_ID}
               />
             )}
+            {activeTab === 'audit' && <EdgeSecurityAuditTab />}
           </div>
         </div>
       </div>

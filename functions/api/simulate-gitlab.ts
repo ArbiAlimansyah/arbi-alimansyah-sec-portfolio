@@ -12,6 +12,12 @@ import type {
   GitlabStageResult,
 } from '../../src/types/telemetry';
 import { type EdgeEnv, extractCfMetadata, jsonResponse } from '../_middleware';
+import {
+  SIMULATION_RATE_LIMIT,
+  enforceRateLimit,
+  rateLimitExceededMessage,
+  rateLimitHeaders,
+} from '../_lib/rateLimit';
 
 const VALID_MODES: ReadonlySet<GitlabSimulationMode> = new Set(['clean', 'vulnerable']);
 
@@ -320,20 +326,37 @@ function buildVulnerablePipeline(colo: string): Omit<
 
 export const onRequestPost: PagesFunction<EdgeEnv> = async (context) => {
   const startTime = performance.now();
-  const { request } = context;
+  const { request, env } = context;
+
+  const rateLimit = await enforceRateLimit(
+    env,
+    request,
+    'simulate-gitlab',
+    SIMULATION_RATE_LIMIT.maxRequests,
+    SIMULATION_RATE_LIMIT.windowSeconds
+  );
+  const rlHeaders = rateLimitHeaders(rateLimit);
+  if (!rateLimit.allowed) {
+    return jsonResponse(
+      { ok: false, error: rateLimitExceededMessage('GitLab simulation', rateLimit) },
+      429,
+      rlHeaders
+    );
+  }
 
   let body: Partial<GitlabSimulationRequest>;
   try {
     body = (await request.json()) as Partial<GitlabSimulationRequest>;
   } catch {
-    return jsonResponse({ ok: false, error: 'Malformed JSON body.' }, 400);
+    return jsonResponse({ ok: false, error: 'Malformed JSON body.' }, 400, rlHeaders);
   }
 
   const mode = body.mode;
   if (!mode || !VALID_MODES.has(mode)) {
     return jsonResponse(
       { ok: false, error: 'Invalid simulation mode. Expected clean or vulnerable.' },
-      400
+      400,
+      rlHeaders
     );
   }
 
@@ -350,5 +373,5 @@ export const onRequestPost: PagesFunction<EdgeEnv> = async (context) => {
     ...pipelineData,
   };
 
-  return jsonResponse(response, 200);
+  return jsonResponse(response, 200, rlHeaders);
 };

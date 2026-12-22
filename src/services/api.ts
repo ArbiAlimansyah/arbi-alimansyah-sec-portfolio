@@ -1,9 +1,13 @@
 import type {
+  ApiRateLimitReadout,
   ContactDispatchResponse,
   ContactRequestPayload,
+  ContactSecurityConfig,
+  EdgeSecurityAuditResponse,
   EdgeTelemetryResponse,
   GitlabSimulationMode,
   GitlabSimulationResponse,
+  SecurityAuditCheck,
   SiemScenarioId,
   SiemSimulationResponse,
 } from '../types/telemetry';
@@ -12,6 +16,7 @@ export interface EdgeApiResult<T> {
   data: T;
   headerEdgeLatencyMs: number | null;
   architectureHeader: string;
+  rateLimit?: ApiRateLimitReadout;
 }
 
 function parseLatencyHeader(headers: Headers, fallbackMs: number): number {
@@ -21,6 +26,20 @@ function parseLatencyHeader(headers: Headers, fallbackMs: number): number {
   }
   const parsed = Number.parseFloat(raw);
   return Number.isFinite(parsed) ? parsed : fallbackMs;
+}
+
+function parseRateLimitHeaders(headers: Headers): ApiRateLimitReadout | undefined {
+  const limit = Number.parseInt(headers.get('x-ratelimit-limit') ?? '', 10);
+  const remaining = Number.parseInt(headers.get('x-ratelimit-remaining') ?? '', 10);
+  const windowSeconds = Number.parseInt(headers.get('x-ratelimit-window') ?? '', 10);
+  if (!Number.isFinite(limit) || !Number.isFinite(remaining)) {
+    return undefined;
+  }
+  return {
+    limit,
+    remaining,
+    windowSeconds: Number.isFinite(windowSeconds) ? windowSeconds : 60,
+  };
 }
 
 // -----------------------------------------------------------------------------
@@ -389,6 +408,7 @@ export async function runSiemSimulation(
       data,
       headerEdgeLatencyMs: parseLatencyHeader(res.headers, data.edgeLatencyMs),
       architectureHeader: res.headers.get('x-security-architecture') ?? 'Zero-Trust-Edge',
+      rateLimit: parseRateLimitHeaders(res.headers),
     };
   } catch {
     const fallback = createLocalSiemFallback(scenario);
@@ -423,6 +443,7 @@ export async function runGitlabSimulation(
       data,
       headerEdgeLatencyMs: parseLatencyHeader(res.headers, data.edgeLatencyMs),
       architectureHeader: res.headers.get('x-security-architecture') ?? 'Zero-Trust-Edge',
+      rateLimit: parseRateLimitHeaders(res.headers),
     };
   } catch {
     const fallback = createLocalGitlabFallback(mode);
@@ -430,6 +451,148 @@ export async function runGitlabSimulation(
       data: fallback,
       headerEdgeLatencyMs: fallback.edgeLatencyMs,
       architectureHeader: 'Zero-Trust-Edge (Vite Dev Sim)',
+    };
+  }
+}
+
+function createLocalSecurityAuditFallback(): EdgeSecurityAuditResponse {
+  const checks: SecurityAuditCheck[] = [
+    {
+      id: 'transport-tls',
+      category: 'Transport',
+      title: 'TLS 1.3 negotiated at the edge',
+      status: 'pass',
+      weight: 12,
+      evidence: 'Simulated local posture: TLSv1.3 · AEAD-AES256-GCM-SHA384',
+      recommendation: '',
+    },
+    {
+      id: 'hsts',
+      category: 'Headers',
+      title: 'Strict-Transport-Security (2-year preload)',
+      status: 'pass',
+      weight: 12,
+      evidence: 'max-age=63072000; includeSubDomains; preload (local simulation)',
+      recommendation: '',
+    },
+    {
+      id: 'csp-baseline',
+      category: 'Browser Isolation',
+      title: "CSP deny-by-default (default-src 'none', object-src 'none')",
+      status: 'pass',
+      weight: 14,
+      evidence: "default-src 'none'; frame-ancestors 'none'; object-src 'none' (local simulation)",
+      recommendation: '',
+    },
+    {
+      id: 'csp-script-hardening',
+      category: 'Browser Isolation',
+      title: 'No unsafe-inline / unsafe-eval in script-src',
+      status: 'pass',
+      weight: 10,
+      evidence: "script-src 'self' https://challenges.cloudflare.com (local simulation)",
+      recommendation: '',
+    },
+    {
+      id: 'security-txt',
+      category: 'Disclosure',
+      title: 'RFC 9116 security.txt published',
+      status: 'warn',
+      weight: 6,
+      evidence: 'Local Vite dev has no Pages Function route for /.well-known/security.txt',
+      recommendation: 'Deploy to Cloudflare Pages so the static security.txt endpoint is served.',
+    },
+    {
+      id: 'api-isolation',
+      category: 'Edge Runtime',
+      title: 'JSON API responses locked down (no-store + CSP none)',
+      status: 'warn',
+      weight: 5,
+      evidence: 'Local Vite dev proxy has no Wrangler edge middleware',
+      recommendation: 'Run wrangler pages dev or deploy to Cloudflare Pages for live header probes.',
+    },
+  ];
+  const totalWeight = checks.reduce((sum, c) => sum + c.weight, 0);
+  const earned = checks.reduce(
+    (sum, c) => sum + (c.status === 'pass' ? c.weight : c.status === 'warn' ? c.weight * 0.5 : 0),
+    0
+  );
+  const score = Math.round((earned / totalWeight) * 100);
+
+  return {
+    auditId: `local-aud-${Math.random().toString(16).slice(2, 10)}`,
+    score,
+    grade: 'A',
+    passed: checks.filter((c) => c.status === 'pass').length,
+    warnings: checks.filter((c) => c.status === 'warn').length,
+    failed: 0,
+    total: checks.length,
+    checks,
+    edge: {
+      colo: 'CGK',
+      country: 'ID',
+      tlsVersion: 'TLSv1.3',
+      tlsCipher: 'AEAD-AES256-GCM-SHA384',
+      httpProtocol: 'HTTP/3',
+      rayId: `vite-dev-${Math.random().toString(16).slice(2, 10)}`,
+      asn: 13335,
+      asOrganization: 'Cloudflare Edge Sim (Local Vite Dev)',
+    },
+    ttfbMs: 0.4,
+    scannedAt: new Date().toISOString(),
+    timestamp: new Date().toISOString(),
+    isLocalFallback: true,
+  };
+}
+
+export async function runSecurityAudit(): Promise<EdgeApiResult<EdgeSecurityAuditResponse>> {
+  try {
+    const res = await fetch('/api/security-audit', {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+
+    const contentType = res.headers.get('content-type') ?? '';
+    if (!res.ok || !contentType.includes('application/json')) {
+      throw new Error(`Security audit API error: ${res.status}`);
+    }
+
+    const data = (await res.json()) as EdgeSecurityAuditResponse;
+    return {
+      data,
+      headerEdgeLatencyMs: parseLatencyHeader(res.headers, data.ttfbMs),
+      architectureHeader: res.headers.get('x-security-architecture') ?? 'Zero-Trust-Edge',
+      rateLimit: parseRateLimitHeaders(res.headers),
+    };
+  } catch {
+    const fallback = createLocalSecurityAuditFallback();
+    return {
+      data: fallback,
+      headerEdgeLatencyMs: fallback.ttfbMs,
+      architectureHeader: 'Zero-Trust-Edge (Vite Dev Sim)',
+    };
+  }
+}
+
+export async function fetchContactSecurityConfig(): Promise<ContactSecurityConfig> {
+  try {
+    const res = await fetch('/api/contact', {
+      method: 'GET',
+      headers: { Accept: 'application/json' },
+    });
+    const contentType = res.headers.get('content-type') ?? '';
+    if (!res.ok || !contentType.includes('application/json')) {
+      throw new Error(`Contact config error: ${res.status}`);
+    }
+    return (await res.json()) as ContactSecurityConfig;
+  } catch {
+    return {
+      ok: true,
+      turnstileEnabled: false,
+      turnstileSiteKey: '',
+      rateLimitEnabled: false,
+      contactRateLimit: { maxRequests: 5, windowSeconds: 600 },
+      isLocalFallback: true,
     };
   }
 }
