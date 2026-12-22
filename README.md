@@ -49,20 +49,26 @@ Rate-limit keys are `SHA-256(ip)` truncated to 16 hex chars — raw visitor IPs 
 
 ## Deployment
 
-Manual deploy (already authenticated via wrangler OAuth):
+Production deploys are handled by **Cloudflare Pages Git integration**: every push to `main`
+is built and deployed by Cloudflare (no GitHub Actions secrets required).
+
+- Project: `arbialimansyah` (`https://arbialimansyah.pages.dev`)
+- Production branch: `main`
+- Build command: `npm run build`
+- Build output directory: `dist`
+- Functions config: `wrangler.toml` (`pages_build_output_dir = "dist"`, KV binding, vars)
+
+`.github/workflows/ci.yml` runs typecheck + build on every push/PR as a status check only.
+
+Manual direct deploy remains available if needed (via Wrangler CLI, authenticated with OAuth):
 
 ```bash
 npm run build
 npx wrangler pages deploy dist --project-name=arbialimansyah --branch=main
 ```
 
-Auto-deploy via GitHub Actions (`.github/workflows/deploy-cloudflare.yml`) runs on every push to `main`.
-Required repository secrets:
-
-| Secret | Value |
-|---|---|
-| `CLOUDFLARE_API_TOKEN` | API token with **Account → Cloudflare Pages: Edit** (and Account Settings: Read) |
-| `CLOUDFLARE_ACCOUNT_ID` | `2c755565910b457315568ea0604b3d74` |
+> Note: once a Pages project is Git-integrated it cannot be switched back to Direct Upload-only;
+> disable automatic deployments under **Settings → Build → Branch control** if you ever want to pause Git builds.
 
 ## Dashboard steps (one-time)
 
