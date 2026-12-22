@@ -12,9 +12,9 @@ export const EXECUTIVE_PROFILE = {
   yearsExperience: '6 Years (Enterprise Cybersecurity & ERP Software Engineering)',
   tagline:
     'Designing resilient Zero-Trust architectures, AI-augmented SecOps pipelines, Shift-Left DevSecOps guardrails, and audit-ready multi-cloud platforms across regulated automotive, fintech, and enterprise ecosystems.',
-  email: 'arbi.alimansyah.sec@proton.me',
-  linkedinUrl: 'https://www.linkedin.com/in/arbi-alimansyah',
-  githubUrl: 'https://github.com/arbi-alimansyah',
+  email: 'alimansyah.arbi@gmail.com',
+  linkedinUrl: 'https://www.linkedin.com/in/arbi-a-2a2008119',
+  githubUrl: 'https://github.com/ArbiAlimansyah',
   corePillars: [
     {
       label: 'Multi-Cloud & Zero Trust',

@@ -1,6 +1,6 @@
 # RFC 9116 security.txt — Responsible Disclosure Policy
-Contact: mailto:arbi.alimansyah.sec@proton.me
-Contact: https://www.linkedin.com/in/arbi-alimansyah
+Contact: mailto:alimansyah.arbi@gmail.com
+Contact: https://www.linkedin.com/in/arbi-a-2a2008119
 Expires: 2027-12-23T23:59:59.000Z
 Preferred-Languages: en, id
 Canonical: https://arbialimansyah.pages.dev/.well-known/security.txt

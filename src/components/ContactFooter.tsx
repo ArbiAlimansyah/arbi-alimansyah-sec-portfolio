@@ -226,7 +226,7 @@ export function ContactFooter() {
                 rel="noopener noreferrer"
                 className="btn-secondary w-full justify-between"
               >
-                <span className="font-mono text-xs">LinkedIn · /in/arbi-alimansyah</span>
+                <span className="font-mono text-xs">LinkedIn · /in/arbi-a-2a2008119</span>
                 <ExternalLink className="h-3.5 w-3.5 text-ink-subtle" aria-hidden="true" />
               </a>
 
